@@ -106,8 +106,13 @@ export const analytics = {
 export const defaultSettings = {
   storeName: "ShopForge",
   tagline: "Modern Wardrobe Essentials",
-  bannerText: "✨ Spring Season: Use code SHOPFORGE10 for 10% off | Free Shipping on orders over $75",
-  freeShippingThreshold: 75,
-  currency: "USD",
   supportEmail: "support@shopforge.com",
+  bannerText: "",
+  bannerActive: true,
+  freeShippingEnabled: true,
+  freeShippingThreshold: 75,
+  standardShippingRate: 9.99,
+  expressShippingRate: 14.99,
+  handlingDays: 1,
+  currency: "USD",
 };

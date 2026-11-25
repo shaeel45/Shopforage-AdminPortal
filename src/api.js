@@ -44,6 +44,17 @@ export function loginAdmin(email, password) {
   });
 }
 
+export function fetchStoreSettings() {
+  return request("/settings/store");
+}
+
+export function updateStoreSettings(settings) {
+  return request("/settings/store", {
+    method: "PUT",
+    body: JSON.stringify(settings),
+  });
+}
+
 export async function fetchProducts(params = {}) {
   const search = new URLSearchParams({ all: "true", ...params }).toString();
   const res = await request(`/products${search ? `?${search}` : ""}`);

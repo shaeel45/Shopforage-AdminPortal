@@ -276,8 +276,21 @@ export function resolveProductImage(imageURL) {
 }
 
 export async function fetchCustomers() {
-  const data = await request("/users");
+  const data = await request("/users/admin/customers");
   return Array.isArray(data) ? data : data?.data || [];
+}
+
+/** Remove a customer account (admin only; admin accounts are protected). */
+export function deleteCustomer(id) {
+  return request(`/users/${id}`, { method: "DELETE" });
+}
+
+/**
+ * Dashboard metrics: revenue totals, month-over-month growth, the six-month
+ * revenue series, recent orders and the category breakdown.
+ */
+export function fetchAnalytics() {
+  return request("/analytics/dashboard");
 }
 
 export function onAdminLogout(callback) {

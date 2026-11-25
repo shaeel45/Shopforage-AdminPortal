@@ -1,12 +1,30 @@
 import React, { useState, useEffect } from "react";
 import Modal from "../components/Modal";
 import Badge from "../components/Badge";
-import { fetchCustomers } from "../api";
-import { orders } from "../data/adminData";
+import { useToast } from "../context/ToastContext";
+import { deleteCustomer, fetchCustomers } from "../api";
+
+function formatDate(value) {
+  if (!value) return "—";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "—";
+  return date.toLocaleDateString(undefined, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+function formatMoney(value) {
+  return `$${(Number(value) || 0).toFixed(2)}`;
+}
 
 export default function Customers() {
+  const { addToast } = useToast();
   const [search, setSearch] = useState("");
   const [viewCustomer, setViewCustomer] = useState(null);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
   const [customers, setCustomers] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -24,9 +42,10 @@ export default function Customers() {
             joinedDate: u.createdAt
               ? new Date(u.createdAt).toLocaleDateString("en-US", { month: "short", year: "numeric" })
               : "—",
-            orderCount: u.orderCount ?? 0,
+            orderCount: Number(u.orderCount) || 0,
             totalSpent: Number(u.totalSpent) || 0,
             role: u.role || "CUSTOMER",
+            orders: Array.isArray(u.orders) ? u.orders : [],
           }));
           setCustomers(normalized);
         }
@@ -42,9 +61,29 @@ export default function Customers() {
       c.email.toLowerCase().includes(search.toLowerCase())
   );
 
-  const customerOrders = viewCustomer
-    ? orders.filter((o) => o.customerId === viewCustomer.id)
-    : [];
+  // Order history now comes from the API with the customer record.
+  const customerOrders = viewCustomer?.orders || [];
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+
+    setDeleting(true);
+    try {
+      await deleteCustomer(deleteTarget.id);
+      setCustomers((prev) =>
+        prev.filter((c) => String(c.id) !== String(deleteTarget.id))
+      );
+      if (viewCustomer && String(viewCustomer.id) === String(deleteTarget.id)) {
+        setViewCustomer(null);
+      }
+      addToast(`${deleteTarget.name} has been deleted.`, "success");
+      setDeleteTarget(null);
+    } catch (error) {
+      addToast(error.message || "Could not delete the customer.", "error");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -107,14 +146,24 @@ export default function Customers() {
                     </td>
                     <td className="px-4 py-3 text-stone-500 text-xs">{c.joinedDate}</td>
                     <td className="px-4 py-3 text-stone-700 font-semibold">{c.orderCount}</td>
-                    <td className="px-4 py-3 font-bold text-stone-900">${c.totalSpent.toFixed(2)}</td>
+                    <td className="px-4 py-3 font-bold text-stone-900">{formatMoney(c.totalSpent)}</td>
                     <td className="px-4 py-3">
-                      <button
-                        onClick={() => setViewCustomer(c)}
-                        className="text-xs font-semibold text-stone-600 hover:text-stone-900 border border-stone-200 px-2.5 py-1 rounded-lg hover:bg-stone-50 transition-colors"
-                      >
-                        View Orders
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setViewCustomer(c)}
+                          className="text-xs font-semibold text-stone-600 hover:text-stone-900 border border-stone-200 px-2.5 py-1 rounded-lg hover:bg-stone-50 transition-colors"
+                        >
+                          View Orders
+                        </button>
+                        <button
+                          onClick={() => setDeleteTarget(c)}
+                          disabled={c.role === "ADMIN"}
+                          title={c.role === "ADMIN" ? "Admin accounts cannot be deleted" : "Delete customer"}
+                          className="text-xs font-semibold text-red-600 border border-red-100 px-2.5 py-1 rounded-lg hover:bg-red-50 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          Delete
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -140,7 +189,7 @@ export default function Customers() {
                 <div className="flex gap-4 mt-1 text-xs text-stone-500">
                   <span>Joined: <strong className="text-stone-700">{viewCustomer.joinedDate}</strong></span>
                   <span>Orders: <strong className="text-stone-700">{viewCustomer.orderCount}</strong></span>
-                  <span>Total Spent: <strong className="text-stone-900">${viewCustomer.totalSpent.toFixed(2)}</strong></span>
+                  <span>Total Spent: <strong className="text-stone-900">{formatMoney(viewCustomer.totalSpent)}</strong></span>
                 </div>
               </div>
             </div>
@@ -160,10 +209,14 @@ export default function Customers() {
                   <tbody>
                     {customerOrders.map((o, i) => (
                       <tr key={o.id} className={`border-b border-stone-50 last:border-0 ${i % 2 !== 0 ? "bg-stone-50/40" : ""}`}>
-                        <td className="px-4 py-2.5 font-semibold text-stone-900">{o.id}</td>
-                        <td className="px-4 py-2.5 text-stone-500">{o.date}</td>
-                        <td className="px-4 py-2.5 font-bold text-stone-900">${o.total.toFixed(2)}</td>
-                        <td className="px-4 py-2.5"><Badge type={o.status} /></td>
+                        <td className="px-4 py-2.5 font-semibold text-stone-900 font-mono">
+                          {o.orderNumber || `#${o.id}`}
+                        </td>
+                        <td className="px-4 py-2.5 text-stone-500">{formatDate(o.createdAt)}</td>
+                        <td className="px-4 py-2.5 font-bold text-stone-900">{formatMoney(o.total)}</td>
+                        <td className="px-4 py-2.5">
+                          <Badge type={String(o.status || "").toLowerCase()} />
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -172,6 +225,42 @@ export default function Customers() {
             ) : (
               <p className="text-sm text-stone-400 text-center py-8">No orders found for this customer.</p>
             )}
+          </div>
+        )}
+      </Modal>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        open={!!deleteTarget}
+        onClose={() => (deleting ? null : setDeleteTarget(null))}
+        title="Delete customer"
+        size="sm"
+      >
+        {deleteTarget && (
+          <div className="space-y-5">
+            <p className="text-sm text-stone-600">
+              Delete <strong className="text-stone-900">{deleteTarget.name}</strong>{" "}
+              ({deleteTarget.email})? This removes the account and cannot be
+              undone. Their past orders are kept for reporting.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleting}
+                className="text-sm font-semibold text-stone-600 border border-stone-200 px-4 py-2 rounded-xl hover:bg-stone-50 transition-colors disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleDelete}
+                disabled={deleting}
+                className="text-sm font-bold bg-red-600 text-white px-4 py-2 rounded-xl hover:bg-red-700 transition-colors disabled:opacity-50"
+              >
+                {deleting ? "Deleting…" : "Delete customer"}
+              </button>
+            </div>
           </div>
         )}
       </Modal>

@@ -11,6 +11,11 @@ const PAGE_TITLES = {
   "/settings":    "Settings",
 };
 
+// Storefront URL for the "View Store" link. Set VITE_STOREFRONT_URL in the
+// deploy environment; localhost is only a development fallback.
+const STOREFRONT_URL =
+  import.meta.env.VITE_STOREFRONT_URL || "http://localhost:5173";
+
 export default function TopBar({ onMenuToggle }) {
   const location = useLocation();
   const title = PAGE_TITLES[location.pathname] ?? "Admin";
@@ -42,7 +47,7 @@ export default function TopBar({ onMenuToggle }) {
           Store Online
         </span>
         <a
-          href="http://localhost:5173"
+          href={STOREFRONT_URL}
           target="_blank"
           rel="noopener noreferrer"
           className="text-xs font-medium text-stone-600 hover:text-stone-900 border border-stone-200 rounded-lg px-3 py-1.5 hover:bg-stone-50 transition-colors flex items-center gap-1"

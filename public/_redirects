@@ -1,3 +1,0 @@
-# SPA fallback: BrowserRouter deep links must serve index.html.
-# /api/* is handled by the Pages Function before this rule applies.
-/*    /index.html   200

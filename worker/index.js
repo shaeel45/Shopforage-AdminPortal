@@ -1,12 +1,11 @@
 /**
- * Same-origin API proxy for the ShopForge admin portal.
+ * ShopForge admin portal - Worker entry point.
  *
- * Cloudflare Pages deploys this as a Worker that only runs for `/api/*`
- * (see public/_routes.json). The browser calls `/api/products`, this strips
- * the `/api` prefix and forwards the request to the live NestJS API, so the
- * admin bundle never makes a cross-origin request and CORS never applies.
+ * Serves the Vite build from the ASSETS binding and proxies `/api/*` to the
+ * live NestJS API, so the admin bundle only ever talks to its own origin and
+ * CORS never applies.
  *
- * Override the upstream with a Pages environment variable:
+ * Override the upstream with a Worker variable:
  *   API_ORIGIN = https://your-api.example.com
  */
 const DEFAULT_API_ORIGIN = 'https://nestjs-microservices-i780.onrender.com';
@@ -35,17 +34,17 @@ const STRIP_RESPONSE_HEADERS = [
   'transfer-encoding',
 ];
 
-export async function onRequest(context) {
-  const { request, env, params } = context;
+function isApiPath(pathname) {
+  return pathname === '/api' || pathname.startsWith('/api/');
+}
+
+async function proxyToApi(request, env, url) {
   const origin = (env.API_ORIGIN || DEFAULT_API_ORIGIN).replace(/\/+$/, '');
 
-  // `[[path]]` is an optional catch-all, so params.path is a string array.
-  const segments = params.path;
-  const path = Array.isArray(segments) ? segments.join('/') : segments || '';
-
-  const incoming = new URL(request.url);
+  // Strip the /api prefix: /api/products -> https://api.../products
+  const path = url.pathname.replace(/^\/api\/?/, '');
   const target = new URL(`${origin}/${path}`);
-  target.search = incoming.search;
+  target.search = url.search;
 
   const headers = new Headers(request.headers);
   for (const name of STRIP_REQUEST_HEADERS) headers.delete(name);
@@ -56,9 +55,7 @@ export async function onRequest(context) {
     redirect: 'manual',
   };
   if (request.method !== 'GET' && request.method !== 'HEAD') {
-    // Buffer the body instead of forwarding the stream: Workers and Node
-    // disagree on whether a streamed body needs `duplex: 'half'`, and an
-    // ArrayBuffer behaves the same in both. Admin payloads are small.
+    // Buffer rather than stream: avoids runtime-specific `duplex` handling.
     const body = await request.arrayBuffer();
     if (body.byteLength > 0) init.body = body;
   }
@@ -68,10 +65,7 @@ export async function onRequest(context) {
     upstream = await fetch(target.toString(), init);
   } catch {
     return new Response(
-      JSON.stringify({
-        statusCode: 502,
-        message: 'API upstream unreachable',
-      }),
+      JSON.stringify({ statusCode: 502, message: 'API upstream unreachable' }),
       {
         status: 502,
         headers: { 'content-type': 'application/json; charset=utf-8' },
@@ -88,3 +82,16 @@ export async function onRequest(context) {
     headers: responseHeaders,
   });
 }
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+
+    if (isApiPath(url.pathname)) {
+      return proxyToApi(request, env, url);
+    }
+
+    // Static assets, including the SPA fallback for client-side routes.
+    return env.ASSETS.fetch(request);
+  },
+};

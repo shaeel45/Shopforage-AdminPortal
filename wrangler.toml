@@ -6,7 +6,7 @@
 #
 # Build with `npm run build` from admin-portal; Vite writes the site to `dist`.
 # Vite's production env points the browser at `/api`, routed by functions/api.
-name = "shopforge-admin"
+name = 'shopforage-adminportal'
 pages_build_output_dir = "dist"
 compatibility_date = "2026-11-01"
 

@@ -1,0 +1,10 @@
+# Cloudflare Pages config for the admin portal.
+#
+# Git-connected Pages projects ignore `name` and use the project already
+# linked to the repo. It only matters for direct deploys:
+#   npx wrangler pages deploy dist --project-name=<your-pages-project>
+#
+# `pages_build_output_dir` lets `wrangler pages deploy` find the build.
+name = "shopforge-admin"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-11-01"

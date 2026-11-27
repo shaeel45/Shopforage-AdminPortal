@@ -1,10 +1,15 @@
-# Cloudflare Pages config for the admin portal.
+# Cloudflare Pages config for the Vite admin portal.
 #
 # Git-connected Pages projects ignore `name` and use the project already
 # linked to the repo. It only matters for direct deploys:
 #   npx wrangler pages deploy dist --project-name=<your-pages-project>
 #
-# `pages_build_output_dir` lets `wrangler pages deploy` find the build.
+# Build with `npm run build` from admin-portal; Vite writes the site to `dist`.
+# Vite's production env points the browser at `/api`, routed by functions/api.
 name = "shopforge-admin"
 pages_build_output_dir = "dist"
 compatibility_date = "2026-11-01"
+
+[vars]
+# Upstream NestJS API. Override this in Cloudflare for other environments.
+API_ORIGIN = "https://nestjs-microservices-i780.onrender.com"
